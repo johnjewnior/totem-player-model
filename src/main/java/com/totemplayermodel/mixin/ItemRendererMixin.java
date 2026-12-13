@@ -4,7 +4,7 @@ import com.totemplayermodel.config.TotemConfig;
 import com.totemplayermodel.config.TotemStyle;
 import com.totemplayermodel.render.TotemModelRenderer;
 import com.totemplayermodel.skin.TotemSkinResolver;
-import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.world.entity.ItemOwner;
@@ -23,7 +23,7 @@ public class ItemRendererMixin {
 		ItemStackRenderState renderState,
 		ItemStack stack,
 		ItemDisplayContext displayContext,
-		ClientLevel level,
+		Level level,
 		ItemOwner owner,
 		int seed,
 		CallbackInfo ci
