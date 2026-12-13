@@ -39,6 +39,7 @@ public class ItemRendererMixin {
 		ItemStackRenderState.LayerRenderState layer = renderState.newLayer();
 		layer.setupSpecialModel(TotemModelRenderer.INSTANCE, resolved);
 		layer.setExtents(TotemModelRenderer.EXTENTS);
+		if (displayContext == ItemDisplayContext.GUI) layer.setUsesBlockLight(false);
 		ci.cancel();
 	}
 }

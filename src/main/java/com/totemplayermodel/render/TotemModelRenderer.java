@@ -79,7 +79,7 @@ public final class TotemModelRenderer implements SpecialModelRenderer<TotemSkinR
 	@Override
 	public void getExtents(Consumer<Vector3fc> output) {
 		PoseStack poseStack = new PoseStack();
-		poseStack.scale(0.44f, 0.44f, 0.44f);
+		poseStack.scale(0.46f, 0.46f, 0.46f);
 		poseStack.scale(-1.0f, -1.0f, 1.0f);
 		getModel(false).root().getExtentsForGui(poseStack, output);
 	}
@@ -89,9 +89,9 @@ public final class TotemModelRenderer implements SpecialModelRenderer<TotemSkinR
 		float handSign = leftHand ? -1.0f : 1.0f;
 		switch (context) {
 			case GUI -> {
-				poseStack.translate(0.0f, plushie ? 0.04f : -0.02f, 0.0f);
-				poseStack.mulPose(Axis.YP.rotationDegrees(180.0f));
-				float s = (plushie ? 0.66f : 0.50f) * userScale;
+				poseStack.translate(0.0f, plushie ? 0.02f : 0.0f, 0.0f);
+				poseStack.mulPose(Axis.YP.rotationDegrees(200.0f));
+				float s = (plushie ? 0.70f : 0.46f) * userScale;
 				poseStack.scale(s, s, s);
 			}
 			case FIRST_PERSON_RIGHT_HAND, FIRST_PERSON_LEFT_HAND -> {
