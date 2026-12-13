@@ -1,0 +1,26 @@
+{
+	"key.category.totemplayermodel": "Totem Player Model",
+	"key.totemplayermodel.cycle_style": "Cycle Totem Model Style",
+	"key.totemplayermodel.open_config": "Open Totem Model Config",
+
+	"totemplayermodel.style.player_model": "Player Model",
+	"totemplayermodel.style.plushie": "Plushie",
+	"totemplayermodel.style.vanilla": "Vanilla",
+
+	"totemplayermodel.message.style_changed": "Totem style set to: %s",
+	"totemplayermodel.message.nick_auto": "Totem nickname set to: Auto (your own nickname)",
+	"totemplayermodel.message.nick_set": "Totem nickname override set to: %s",
+	"totemplayermodel.message.rename_toggled": "Anvil rename skin lookup: %s",
+	"totemplayermodel.message.cache_cleared": "Cleared cached totem skins.",
+
+	"totemplayermodel.config.title": "Totem Player Model Settings",
+	"totemplayermodel.config.style": "Model Style: %s",
+	"totemplayermodel.config.use_custom_name": "Use Renamed Totem Nickname: %s",
+	"totemplayermodel.config.outer_layers": "Show Skin Outer Layers: %s",
+	"totemplayermodel.config.render_in_gui": "3D Model in Inventory/Hotbar: %s",
+	"totemplayermodel.config.scale": "Model Scale: %s%%",
+	"totemplayermodel.config.nickname_override": "Nickname Override (blank = auto)",
+	"totemplayermodel.config.clear_cache": "Refresh Skins",
+	"totemplayermodel.config.done": "Save & Close",
+	"totemplayermodel.config.cancel": "Cancel"
+}
