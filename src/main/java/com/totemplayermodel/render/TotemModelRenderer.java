@@ -89,10 +89,10 @@ public final class TotemModelRenderer implements SpecialModelRenderer<TotemSkinR
 		float handSign = leftHand ? -1.0f : 1.0f;
 		switch (context) {
 			case GUI -> {
-				poseStack.translate(0.0f, plushie ? -0.04f : -0.02f, 0.0f);
-				poseStack.mulPose(Axis.XP.rotationDegrees(18.0f));
+				poseStack.translate(0.0f, plushie ? 0.10f : 0.16f, 0.0f);
+				poseStack.mulPose(Axis.XP.rotationDegrees(12.0f));
 				poseStack.mulPose(Axis.YP.rotationDegrees(155.0f));
-				float s = (plushie ? 0.62f : 0.44f) * userScale;
+				float s = (plushie ? 0.82f : 0.72f) * userScale;
 				poseStack.scale(s, s, s);
 			}
 			case FIRST_PERSON_RIGHT_HAND, FIRST_PERSON_LEFT_HAND -> {
@@ -104,10 +104,10 @@ public final class TotemModelRenderer implements SpecialModelRenderer<TotemSkinR
 				poseStack.scale(s, s, s);
 			}
 			case THIRD_PERSON_RIGHT_HAND, THIRD_PERSON_LEFT_HAND -> {
-				poseStack.translate(0.0f, plushie ? 0.14f : 0.10f, 0.06f);
-				poseStack.mulPose(Axis.XP.rotationDegrees(15.0f));
-				poseStack.mulPose(Axis.YP.rotationDegrees(handSign * 15.0f));
-				float s = (plushie ? 0.42f : 0.30f) * userScale;
+				poseStack.translate(handSign * 0.06f, plushie ? 0.34f : 0.28f, 0.16f);
+				poseStack.mulPose(Axis.XP.rotationDegrees(8.0f));
+				poseStack.mulPose(Axis.YP.rotationDegrees(180.0f + handSign * 12.0f));
+				float s = (plushie ? 0.72f : 0.58f) * userScale;
 				poseStack.scale(s, s, s);
 			}
 			case GROUND -> {
