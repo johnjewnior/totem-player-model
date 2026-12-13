@@ -5,7 +5,7 @@
 	"name": "Totem Player Model",
 	"description": "Automatically renders your Totem of Undying as a 3D player model or plushie using your Minecraft nickname and skin (with auto wide/slim detection and optional anvil-rename skin lookup).",
 	"authors": [
-		"Totem Player Model Mod"
+		"johnjewnior"
 	],
 	"license": "MIT",
 	"environment": "client",
