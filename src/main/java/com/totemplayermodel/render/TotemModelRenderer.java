@@ -104,10 +104,10 @@ public final class TotemModelRenderer implements SpecialModelRenderer<TotemSkinR
 				poseStack.scale(s, s, s);
 			}
 			case THIRD_PERSON_RIGHT_HAND, THIRD_PERSON_LEFT_HAND -> {
-				poseStack.translate(handSign * 0.06f, plushie ? 0.34f : 0.28f, 0.16f);
-				poseStack.mulPose(Axis.XP.rotationDegrees(8.0f));
+				poseStack.translate(handSign * 0.03f, plushie ? 0.56f : 0.48f, 0.08f);
+				poseStack.mulPose(Axis.ZP.rotationDegrees(90.0f));
 				poseStack.mulPose(Axis.YP.rotationDegrees(180.0f + handSign * 12.0f));
-				float s = (plushie ? 0.72f : 0.58f) * userScale;
+				float s = (plushie ? 0.64f : 0.50f) * userScale;
 				poseStack.scale(s, s, s);
 			}
 			case GROUND -> {
