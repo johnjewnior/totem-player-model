@@ -1,10 +1,13 @@
 package com.totemplayermodel.mixin;
 
-import com.mojang.blaze3d.vertex.PoseStack;
+import com.totemplayermodel.config.TotemConfig;
+import com.totemplayermodel.config.TotemStyle;
 import com.totemplayermodel.render.TotemModelRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.entity.ItemRenderer;
-import net.minecraft.client.resources.model.BakedModel;
+import com.totemplayermodel.skin.TotemSkinResolver;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.item.ItemModelResolver;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.world.entity.ItemOwner;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -13,28 +16,29 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(ItemRenderer.class)
+@Mixin(ItemModelResolver.class)
 public class ItemRendererMixin {
-	@Inject(
-		method = "render(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;ZLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IILnet/minecraft/client/resources/model/BakedModel;)V",
-		at = @At("HEAD"),
-		cancellable = true
-	)
+	@Inject(method = "appendItemLayers", at = @At("HEAD"), cancellable = true)
 	private void totemplayermodel$renderTotem(
-		ItemStack itemStack,
+		ItemStackRenderState renderState,
+		ItemStack stack,
 		ItemDisplayContext displayContext,
-		boolean leftHand,
-		PoseStack poseStack,
-		MultiBufferSource bufferSource,
-		int combinedLight,
-		int combinedOverlay,
-		BakedModel model,
+		ClientLevel level,
+		ItemOwner owner,
+		int seed,
 		CallbackInfo ci
 	) {
-		if (!itemStack.isEmpty() && itemStack.is(Items.TOTEM_OF_UNDYING)) {
-			if (TotemModelRenderer.render(itemStack, displayContext, leftHand, poseStack, bufferSource, combinedLight, combinedOverlay)) {
-				ci.cancel();
-			}
-		}
+		if (stack.isEmpty() || !stack.is(Items.TOTEM_OF_UNDYING)) return;
+		if (displayContext == ItemDisplayContext.GUI && !TotemConfig.get().renderInGui) return;
+
+		TotemSkinResolver.ResolvedTotem resolved = TotemSkinResolver.resolve(stack);
+		if (resolved.style() == TotemStyle.VANILLA) return;
+
+		renderState.appendModelIdentityElement(TotemModelRenderer.INSTANCE);
+		renderState.appendModelIdentityElement(resolved);
+		ItemStackRenderState.LayerRenderState layer = renderState.newLayer();
+		layer.setupSpecialModel(TotemModelRenderer.INSTANCE, resolved);
+		layer.setExtents(TotemModelRenderer.EXTENTS);
+		ci.cancel();
 	}
 }

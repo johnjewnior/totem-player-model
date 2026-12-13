@@ -15,6 +15,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 public class TotemPlayerModelClient implements ClientModInitializer {
@@ -29,14 +30,14 @@ public class TotemPlayerModelClient implements ClientModInitializer {
 			"key.totemplayermodel.cycle_style",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_K,
-			"key.category.totemplayermodel"
+			KeyMapping.Category.register(Identifier.fromNamespaceAndPath("totemplayermodel", "controls"))
 		));
 
 		openConfigKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
 			"key.totemplayermodel.open_config",
 			InputConstants.Type.KEYSYM,
 			InputConstants.UNKNOWN.getValue(),
-			"key.category.totemplayermodel"
+			KeyMapping.Category.register(Identifier.fromNamespaceAndPath("totemplayermodel", "controls"))
 		));
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {

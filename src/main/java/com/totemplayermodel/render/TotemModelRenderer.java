@@ -1,102 +1,92 @@
 package com.totemplayermodel.render;
 
-import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.totemplayermodel.config.TotemConfig;
 import com.totemplayermodel.config.TotemStyle;
 import com.totemplayermodel.skin.TotemSkinResolver;
-import net.minecraft.client.model.PlayerModel;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.special.SpecialModelRenderer;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import org.joml.Vector3fc;
 
-public final class TotemModelRenderer {
-	private static ModelPart widePlayerRoot;
-	private static ModelPart slimPlayerRoot;
+public final class TotemModelRenderer implements SpecialModelRenderer<TotemSkinResolver.ResolvedTotem> {
+	public static final TotemModelRenderer INSTANCE = new TotemModelRenderer();
+	public static final Supplier<Vector3fc[]> EXTENTS = () -> {
+		Set<Vector3fc> points = new HashSet<>();
+		INSTANCE.getExtents(points::add);
+		return points.toArray(new Vector3fc[0]);
+	};
+
+	private ModelPart widePlayerRoot;
+	private ModelPart slimPlayerRoot;
 
 	private TotemModelRenderer() {}
 
-	private static ModelPart getRoot(boolean slim) {
+	private ModelPart getRoot(boolean slim) {
 		if (slim) {
 			if (slimPlayerRoot == null) {
 				slimPlayerRoot = LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, true), 64, 64).bakeRoot();
 			}
 			return slimPlayerRoot;
-		} else {
-			if (widePlayerRoot == null) {
-				widePlayerRoot = LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, false), 64, 64).bakeRoot();
-			}
-			return widePlayerRoot;
 		}
+		if (widePlayerRoot == null) {
+			widePlayerRoot = LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, false), 64, 64).bakeRoot();
+		}
+		return widePlayerRoot;
 	}
 
-	public static boolean render(
-		ItemStack stack,
+	@Override
+	public TotemSkinResolver.ResolvedTotem extractArgument(ItemStack stack) {
+		return TotemSkinResolver.resolve(stack);
+	}
+
+	@Override
+	public void submit(
+		TotemSkinResolver.ResolvedTotem resolved,
 		ItemDisplayContext displayContext,
-		boolean leftHand,
 		PoseStack poseStack,
-		MultiBufferSource bufferSource,
-		int combinedLight,
-		int combinedOverlay
+		SubmitNodeCollector collector,
+		int light,
+		int overlay,
+		boolean glint,
+		int outlineColor
 	) {
-		TotemConfig config = TotemConfig.get();
-		if (displayContext == ItemDisplayContext.GUI && !config.renderInGui) {
-			return false;
-		}
-
-		TotemSkinResolver.ResolvedTotem resolved = TotemSkinResolver.resolve(stack);
-		if (resolved.style() == TotemStyle.VANILLA) {
-			return false;
-		}
-
-		boolean isGui = displayContext == ItemDisplayContext.GUI;
-		if (isGui) {
-			Lighting.setupFor3DItems();
-		}
-
 		poseStack.pushPose();
-		applyDisplayTransform(poseStack, displayContext, leftHand, resolved.style(), config.scale);
-
-		// Convert from item space (+Y up) to entity model space (+Y down) while keeping determinant +1
+		applyDisplayTransform(poseStack, displayContext, displayContext.leftHand(), resolved.style(), TotemConfig.get().scale);
 		poseStack.scale(-1.0f, -1.0f, 1.0f);
 
 		ModelPart root = getRoot(resolved.slim());
-		VertexConsumer vertexConsumer = bufferSource.getBuffer(RenderType.entityTranslucent(resolved.skinTexture()));
-
+		var renderType = RenderTypes.entityTranslucent(resolved.skinTexture());
 		if (resolved.style() == TotemStyle.PLUSHIE) {
-			renderPlushie(root, poseStack, vertexConsumer, combinedLight, combinedOverlay, config.showOuterLayers);
+			renderPlushie(root, poseStack, collector, renderType, light, overlay, TotemConfig.get().showOuterLayers);
 		} else {
-			renderStandingPlayer(root, poseStack, vertexConsumer, combinedLight, combinedOverlay, config.showOuterLayers);
+			renderStandingPlayer(root, poseStack, collector, renderType, light, overlay, TotemConfig.get().showOuterLayers);
 		}
-
 		poseStack.popPose();
-
-		if (isGui) {
-			if (bufferSource instanceof MultiBufferSource.BufferSource immediate) {
-				immediate.endBatch();
-			}
-			Lighting.setupForFlatItems();
-		}
-
-		return true;
 	}
 
-	private static void applyDisplayTransform(
-		PoseStack poseStack,
-		ItemDisplayContext context,
-		boolean leftHand,
-		TotemStyle style,
-		float userScale
-	) {
+	@Override
+	public void getExtents(Consumer<Vector3fc> output) {
+		PoseStack poseStack = new PoseStack();
+		poseStack.scale(0.44f, 0.44f, 0.44f);
+		poseStack.scale(-1.0f, -1.0f, 1.0f);
+		getRoot(false).getExtentsForGui(poseStack, output);
+	}
+
+	private static void applyDisplayTransform(PoseStack poseStack, ItemDisplayContext context, boolean leftHand, TotemStyle style, float userScale) {
 		boolean plushie = style == TotemStyle.PLUSHIE;
 		float handSign = leftHand ? -1.0f : 1.0f;
-
 		switch (context) {
 			case GUI -> {
 				poseStack.translate(0.0f, plushie ? -0.04f : -0.02f, 0.0f);
@@ -127,7 +117,6 @@ public final class TotemModelRenderer {
 				poseStack.scale(s, s, s);
 			}
 			case FIXED -> {
-				// Used by item frames AND the Totem of Undying activation animation!
 				poseStack.translate(0.0f, plushie ? -0.02f : 0.0f, 0.0f);
 				poseStack.mulPose(Axis.YP.rotationDegrees(180.0f));
 				float s = (plushie ? 0.66f : 0.48f) * userScale;
@@ -146,18 +135,9 @@ public final class TotemModelRenderer {
 		}
 	}
 
-	private static void renderStandingPlayer(
-		ModelPart root,
-		PoseStack poseStack,
-		VertexConsumer consumer,
-		int light,
-		int overlay,
-		boolean outerLayers
-	) {
+	private static void renderStandingPlayer(ModelPart root, PoseStack poseStack, SubmitNodeCollector collector, net.minecraft.client.renderer.rendertype.RenderType renderType, int light, int overlay, boolean outerLayers) {
 		poseStack.pushPose();
-		// Center the 32-unit tall player (y = -8..24 -> midpoint y = +8 = 0.5 blocks)
 		poseStack.translate(0.0f, -0.5f, 0.0f);
-
 		ModelPart head = root.getChild("head");
 		ModelPart hat = root.getChild("hat");
 		ModelPart body = root.getChild("body");
@@ -175,49 +155,35 @@ public final class TotemModelRenderer {
 		resetPartPose(hat, 0.0f, 0.0f, 0.0f);
 		resetPartPose(body, 0.0f, 0.0f, 0.0f);
 		resetPartPose(jacket, 0.0f, 0.0f, 0.0f);
-
-		// Subtle heroic standing pose: arms slightly out
 		resetPartPose(rightArm, 0.0f, 0.0f, 0.08f);
 		resetPartPose(rightSleeve, 0.0f, 0.0f, 0.08f);
 		resetPartPose(leftArm, 0.0f, 0.0f, -0.08f);
 		resetPartPose(leftSleeve, 0.0f, 0.0f, -0.08f);
-
 		resetPartPose(rightLeg, 0.0f, 0.0f, 0.0f);
 		resetPartPose(rightPants, 0.0f, 0.0f, 0.0f);
 		resetPartPose(leftLeg, 0.0f, 0.0f, 0.0f);
 		resetPartPose(leftPants, 0.0f, 0.0f, 0.0f);
 
-		head.render(poseStack, consumer, light, overlay);
-		body.render(poseStack, consumer, light, overlay);
-		rightArm.render(poseStack, consumer, light, overlay);
-		leftArm.render(poseStack, consumer, light, overlay);
-		rightLeg.render(poseStack, consumer, light, overlay);
-		leftLeg.render(poseStack, consumer, light, overlay);
-
+		submitPart(collector, head, poseStack, renderType, light, overlay);
+		submitPart(collector, body, poseStack, renderType, light, overlay);
+		submitPart(collector, rightArm, poseStack, renderType, light, overlay);
+		submitPart(collector, leftArm, poseStack, renderType, light, overlay);
+		submitPart(collector, rightLeg, poseStack, renderType, light, overlay);
+		submitPart(collector, leftLeg, poseStack, renderType, light, overlay);
 		if (outerLayers) {
-			hat.render(poseStack, consumer, light, overlay);
-			jacket.render(poseStack, consumer, light, overlay);
-			rightSleeve.render(poseStack, consumer, light, overlay);
-			leftSleeve.render(poseStack, consumer, light, overlay);
-			rightPants.render(poseStack, consumer, light, overlay);
-			leftPants.render(poseStack, consumer, light, overlay);
+			submitPart(collector, hat, poseStack, renderType, light, overlay);
+			submitPart(collector, jacket, poseStack, renderType, light, overlay);
+			submitPart(collector, rightSleeve, poseStack, renderType, light, overlay);
+			submitPart(collector, leftSleeve, poseStack, renderType, light, overlay);
+			submitPart(collector, rightPants, poseStack, renderType, light, overlay);
+			submitPart(collector, leftPants, poseStack, renderType, light, overlay);
 		}
-
 		poseStack.popPose();
 	}
 
-	private static void renderPlushie(
-		ModelPart root,
-		PoseStack poseStack,
-		VertexConsumer consumer,
-		int light,
-		int overlay,
-		boolean outerLayers
-	) {
+	private static void renderPlushie(ModelPart root, PoseStack poseStack, SubmitNodeCollector collector, net.minecraft.client.renderer.rendertype.RenderType renderType, int light, int overlay, boolean outerLayers) {
 		poseStack.pushPose();
-		// Center the seated plushie vertically
 		poseStack.translate(0.0f, -0.05f, 0.05f);
-
 		ModelPart head = root.getChild("head");
 		ModelPart hat = root.getChild("hat");
 		ModelPart body = root.getChild("body");
@@ -231,29 +197,22 @@ public final class TotemModelRenderer {
 		ModelPart leftLeg = root.getChild("left_leg");
 		ModelPart leftPants = root.getChild("left_pants");
 
-		// 1. Oversized cute chibi head
 		poseStack.pushPose();
 		poseStack.scale(1.12f, 1.12f, 1.12f);
 		resetPartPose(head, 0.04f, 0.0f, 0.0f);
 		resetPartPose(hat, 0.04f, 0.0f, 0.0f);
-		head.render(poseStack, consumer, light, overlay);
-		if (outerLayers) {
-			hat.render(poseStack, consumer, light, overlay);
-		}
+		submitPart(collector, head, poseStack, renderType, light, overlay);
+		if (outerLayers) submitPart(collector, hat, poseStack, renderType, light, overlay);
 		poseStack.popPose();
 
-		// 2. Compact plush torso
 		poseStack.pushPose();
 		poseStack.scale(0.82f, 0.62f, 0.90f);
 		resetPartPose(body, 0.0f, 0.0f, 0.0f);
 		resetPartPose(jacket, 0.0f, 0.0f, 0.0f);
-		body.render(poseStack, consumer, light, overlay);
-		if (outerLayers) {
-			jacket.render(poseStack, consumer, light, overlay);
-		}
+		submitPart(collector, body, poseStack, renderType, light, overlay);
+		if (outerLayers) submitPart(collector, jacket, poseStack, renderType, light, overlay);
 		poseStack.popPose();
 
-		// 3. Cute stubby arms angled outward & slightly forward
 		poseStack.pushPose();
 		poseStack.translate(0.0f, 0.03f, 0.0f);
 		poseStack.scale(0.75f, 0.54f, 0.75f);
@@ -261,15 +220,14 @@ public final class TotemModelRenderer {
 		resetPartPose(rightSleeve, -0.25f, 0.0f, 0.42f);
 		resetPartPose(leftArm, -0.25f, 0.0f, -0.42f);
 		resetPartPose(leftSleeve, -0.25f, 0.0f, -0.42f);
-		rightArm.render(poseStack, consumer, light, overlay);
-		leftArm.render(poseStack, consumer, light, overlay);
+		submitPart(collector, rightArm, poseStack, renderType, light, overlay);
+		submitPart(collector, leftArm, poseStack, renderType, light, overlay);
 		if (outerLayers) {
-			rightSleeve.render(poseStack, consumer, light, overlay);
-			leftSleeve.render(poseStack, consumer, light, overlay);
+			submitPart(collector, rightSleeve, poseStack, renderType, light, overlay);
+			submitPart(collector, leftSleeve, poseStack, renderType, light, overlay);
 		}
 		poseStack.popPose();
 
-		// 4. Seated plush legs sticking forward and slightly splayed out
 		poseStack.pushPose();
 		poseStack.translate(0.0f, 0.02f, -0.04f);
 		poseStack.scale(0.76f, 0.56f, 0.76f);
@@ -279,15 +237,18 @@ public final class TotemModelRenderer {
 		resetPartPose(rightPants, sitPitch, splayYaw, 0.0f);
 		resetPartPose(leftLeg, sitPitch, -splayYaw, 0.0f);
 		resetPartPose(leftPants, sitPitch, -splayYaw, 0.0f);
-		rightLeg.render(poseStack, consumer, light, overlay);
-		leftLeg.render(poseStack, consumer, light, overlay);
+		submitPart(collector, rightLeg, poseStack, renderType, light, overlay);
+		submitPart(collector, leftLeg, poseStack, renderType, light, overlay);
 		if (outerLayers) {
-			rightPants.render(poseStack, consumer, light, overlay);
-			leftPants.render(poseStack, consumer, light, overlay);
+			submitPart(collector, rightPants, poseStack, renderType, light, overlay);
+			submitPart(collector, leftPants, poseStack, renderType, light, overlay);
 		}
 		poseStack.popPose();
-
 		poseStack.popPose();
+	}
+
+	private static void submitPart(SubmitNodeCollector collector, ModelPart part, PoseStack poseStack, net.minecraft.client.renderer.rendertype.RenderType renderType, int light, int overlay) {
+		collector.submitModelPart(part, poseStack, renderType, light, overlay, null);
 	}
 
 	private static void resetPartPose(ModelPart part, float xRot, float yRot, float zRot) {

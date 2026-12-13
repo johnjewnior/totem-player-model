@@ -14,11 +14,12 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.resources.DefaultPlayerSkin;
-import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.world.entity.player.PlayerModelType;
+import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -56,7 +57,7 @@ public final class TotemSkinResolver {
 
 	private static final Map<String, CacheEntry> SKIN_CACHE = new ConcurrentHashMap<>();
 
-	public record ResolvedTotem(TotemStyle style, ResourceLocation skinTexture, boolean slim) {}
+	public record ResolvedTotem(TotemStyle style, Identifier skinTexture, boolean slim) {}
 
 	private static final class CacheEntry {
 		volatile PlayerSkin skin;
@@ -96,8 +97,8 @@ public final class TotemSkinResolver {
 		}
 
 		PlayerSkin skin = resolveSkinForNickname(targetNickname);
-		boolean slim = skin.model() == PlayerSkin.Model.SLIM;
-		return new ResolvedTotem(style, skin.texture(), slim);
+		boolean slim = skin.model() == PlayerModelType.SLIM;
+		return new ResolvedTotem(style, skin.body().texturePath(), slim);
 	}
 
 	private record ParsedName(TotemStyle style, String nickname) {}
@@ -138,7 +139,7 @@ public final class TotemSkinResolver {
 	private static String getLocalPlayerName() {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player != null) {
-			return mc.player.getGameProfile().getName();
+			return mc.player.getGameProfile().name();
 		}
 		if (mc.getUser() != null) {
 			return mc.getUser().getName();
@@ -156,7 +157,7 @@ public final class TotemSkinResolver {
 
 		// 1. Check local player directly if nickname matches and they have a custom (non-default) skin
 		AbstractClientPlayer localPlayer = mc.player;
-		if (localPlayer != null && localPlayer.getGameProfile().getName().equalsIgnoreCase(nickname)) {
+		if (localPlayer != null && localPlayer.getGameProfile().name().equalsIgnoreCase(nickname)) {
 			PlayerSkin localSkin = localPlayer.getSkin();
 			if (isCustomSkin(localSkin)) {
 				return localSkin;
@@ -168,7 +169,7 @@ public final class TotemSkinResolver {
 		if (connection != null) {
 			for (PlayerInfo info : connection.getOnlinePlayers()) {
 				GameProfile profile = info.getProfile();
-				if (profile != null && profile.getName() != null && profile.getName().equalsIgnoreCase(nickname)) {
+				if (profile != null && profile.name() != null && profile.name().equalsIgnoreCase(nickname)) {
 					PlayerSkin infoSkin = info.getSkin();
 					if (isCustomSkin(infoSkin)) {
 						return infoSkin;
@@ -199,16 +200,16 @@ public final class TotemSkinResolver {
 	}
 
 	private static boolean isCustomSkin(PlayerSkin skin) {
-		if (skin == null || skin.texture() == null) {
+		if (skin == null || skin.body().texturePath() == null) {
 			return false;
 		}
 		// Default skins live under textures/entity/player/wide/... or slim/...
 		// Custom skins loaded by SkinManager live under skins/<hash>
-		return !skin.texture().getPath().startsWith("textures/entity/player/");
+		return !skin.body().texturePath().getPath().startsWith("textures/entity/player/");
 	}
 
 	private static PlayerSkin getLocalFallbackSkin(Minecraft mc, String nickname) {
-		if (mc.player != null && mc.player.getGameProfile().getName().equalsIgnoreCase(nickname)) {
+		if (mc.player != null && mc.player.getGameProfile().name().equalsIgnoreCase(nickname)) {
 			return mc.player.getSkin();
 		}
 		return DefaultPlayerSkin.get(UUIDUtil.createOfflinePlayerUUID(nickname));
@@ -261,15 +262,15 @@ public final class TotemSkinResolver {
 						String propSignature = propObj.has("signature") && !propObj.get("signature").isJsonNull()
 							? propObj.get("signature").getAsString()
 							: null;
-						gameProfile.getProperties().put(propName, new Property(propName, propValue, propSignature));
+						gameProfile.properties().put(propName, new Property(propName, propValue, propSignature));
 					}
 				}
 
 				Minecraft mc = Minecraft.getInstance();
 				mc.execute(() -> {
-					mc.getSkinManager().getOrLoad(gameProfile).whenComplete((loadedSkin, throwable) -> {
-						if (throwable == null && loadedSkin != null) {
-							entry.skin = loadedSkin;
+					mc.getSkinManager().get(gameProfile).whenComplete((loadedSkin, throwable) -> {
+						if (throwable == null && loadedSkin != null && loadedSkin.isPresent()) {
+							entry.skin = loadedSkin.get();
 							entry.failedAtMs = 0L;
 						} else {
 							entry.failedAtMs = System.currentTimeMillis();
