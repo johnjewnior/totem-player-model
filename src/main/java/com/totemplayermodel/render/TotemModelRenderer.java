@@ -28,22 +28,22 @@ public final class TotemModelRenderer implements SpecialModelRenderer<TotemSkinR
 		return points.toArray(new Vector3fc[0]);
 	};
 
-	private ModelPart widePlayerRoot;
-	private ModelPart slimPlayerRoot;
+	private PlayerModel widePlayerModel;
+	private PlayerModel slimPlayerModel;
 
 	private TotemModelRenderer() {}
 
-	private ModelPart getRoot(boolean slim) {
+	private PlayerModel getModel(boolean slim) {
 		if (slim) {
-			if (slimPlayerRoot == null) {
-				slimPlayerRoot = LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, true), 64, 64).bakeRoot();
+			if (slimPlayerModel == null) {
+				slimPlayerModel = new PlayerModel(LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, true), 64, 64).bakeRoot(), true);
 			}
-			return slimPlayerRoot;
+			return slimPlayerModel;
 		}
-		if (widePlayerRoot == null) {
-			widePlayerRoot = LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, false), 64, 64).bakeRoot();
+		if (widePlayerModel == null) {
+			widePlayerModel = new PlayerModel(LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, false), 64, 64).bakeRoot(), false);
 		}
-		return widePlayerRoot;
+		return widePlayerModel;
 	}
 
 	@Override
@@ -66,12 +66,12 @@ public final class TotemModelRenderer implements SpecialModelRenderer<TotemSkinR
 		applyDisplayTransform(poseStack, displayContext, displayContext.leftHand(), resolved.style(), TotemConfig.get().scale);
 		poseStack.scale(-1.0f, -1.0f, 1.0f);
 
-		ModelPart root = getRoot(resolved.slim());
+		PlayerModel model = getModel(resolved.slim());
 		var renderType = RenderTypes.entityTranslucent(resolved.skinTexture());
 		if (resolved.style() == TotemStyle.PLUSHIE) {
-			renderPlushie(root, poseStack, collector, renderType, light, overlay, TotemConfig.get().showOuterLayers);
+			renderPlushie(model, poseStack, collector, renderType, light, overlay, TotemConfig.get().showOuterLayers);
 		} else {
-			renderStandingPlayer(root, poseStack, collector, renderType, light, overlay, TotemConfig.get().showOuterLayers);
+			renderStandingPlayer(model, poseStack, collector, renderType, light, overlay, TotemConfig.get().showOuterLayers);
 		}
 		poseStack.popPose();
 	}
@@ -81,7 +81,7 @@ public final class TotemModelRenderer implements SpecialModelRenderer<TotemSkinR
 		PoseStack poseStack = new PoseStack();
 		poseStack.scale(0.44f, 0.44f, 0.44f);
 		poseStack.scale(-1.0f, -1.0f, 1.0f);
-		getRoot(false).getExtentsForGui(poseStack, output);
+		getModel(false).root().getExtentsForGui(poseStack, output);
 	}
 
 	private static void applyDisplayTransform(PoseStack poseStack, ItemDisplayContext context, boolean leftHand, TotemStyle style, float userScale) {
@@ -135,21 +135,27 @@ public final class TotemModelRenderer implements SpecialModelRenderer<TotemSkinR
 		}
 	}
 
-	private static void renderStandingPlayer(ModelPart root, PoseStack poseStack, SubmitNodeCollector collector, net.minecraft.client.renderer.rendertype.RenderType renderType, int light, int overlay, boolean outerLayers) {
+	private static void renderStandingPlayer(PlayerModel model, PoseStack poseStack, SubmitNodeCollector collector, net.minecraft.client.renderer.rendertype.RenderType renderType, int light, int overlay, boolean outerLayers) {
 		poseStack.pushPose();
 		poseStack.translate(0.0f, -0.5f, 0.0f);
-		ModelPart head = root.getChild("head");
-		ModelPart hat = root.getChild("hat");
-		ModelPart body = root.getChild("body");
-		ModelPart jacket = root.getChild("jacket");
-		ModelPart rightArm = root.getChild("right_arm");
-		ModelPart rightSleeve = root.getChild("right_sleeve");
-		ModelPart leftArm = root.getChild("left_arm");
-		ModelPart leftSleeve = root.getChild("left_sleeve");
-		ModelPart rightLeg = root.getChild("right_leg");
-		ModelPart rightPants = root.getChild("right_pants");
-		ModelPart leftLeg = root.getChild("left_leg");
-		ModelPart leftPants = root.getChild("left_pants");
+		ModelPart head = model.head;
+		ModelPart hat = model.hat;
+		ModelPart body = model.body;
+		ModelPart jacket = model.jacket;
+		ModelPart rightArm = model.rightArm;
+		ModelPart rightSleeve = model.rightSleeve;
+		ModelPart leftArm = model.leftArm;
+		ModelPart leftSleeve = model.leftSleeve;
+		ModelPart rightLeg = model.rightLeg;
+		ModelPart rightPants = model.rightPants;
+		ModelPart leftLeg = model.leftLeg;
+		ModelPart leftPants = model.leftPants;
+		hat.visible = outerLayers;
+		jacket.visible = outerLayers;
+		rightSleeve.visible = outerLayers;
+		leftSleeve.visible = outerLayers;
+		rightPants.visible = outerLayers;
+		leftPants.visible = outerLayers;
 
 		resetPartPose(head, 0.0f, 0.0f, 0.0f);
 		resetPartPose(hat, 0.0f, 0.0f, 0.0f);
@@ -170,39 +176,36 @@ public final class TotemModelRenderer implements SpecialModelRenderer<TotemSkinR
 		submitPart(collector, leftArm, poseStack, renderType, light, overlay);
 		submitPart(collector, rightLeg, poseStack, renderType, light, overlay);
 		submitPart(collector, leftLeg, poseStack, renderType, light, overlay);
-		if (outerLayers) {
-			submitPart(collector, hat, poseStack, renderType, light, overlay);
-			submitPart(collector, jacket, poseStack, renderType, light, overlay);
-			submitPart(collector, rightSleeve, poseStack, renderType, light, overlay);
-			submitPart(collector, leftSleeve, poseStack, renderType, light, overlay);
-			submitPart(collector, rightPants, poseStack, renderType, light, overlay);
-			submitPart(collector, leftPants, poseStack, renderType, light, overlay);
-		}
 		poseStack.popPose();
 	}
 
-	private static void renderPlushie(ModelPart root, PoseStack poseStack, SubmitNodeCollector collector, net.minecraft.client.renderer.rendertype.RenderType renderType, int light, int overlay, boolean outerLayers) {
+	private static void renderPlushie(PlayerModel model, PoseStack poseStack, SubmitNodeCollector collector, net.minecraft.client.renderer.rendertype.RenderType renderType, int light, int overlay, boolean outerLayers) {
 		poseStack.pushPose();
 		poseStack.translate(0.0f, -0.05f, 0.05f);
-		ModelPart head = root.getChild("head");
-		ModelPart hat = root.getChild("hat");
-		ModelPart body = root.getChild("body");
-		ModelPart jacket = root.getChild("jacket");
-		ModelPart rightArm = root.getChild("right_arm");
-		ModelPart rightSleeve = root.getChild("right_sleeve");
-		ModelPart leftArm = root.getChild("left_arm");
-		ModelPart leftSleeve = root.getChild("left_sleeve");
-		ModelPart rightLeg = root.getChild("right_leg");
-		ModelPart rightPants = root.getChild("right_pants");
-		ModelPart leftLeg = root.getChild("left_leg");
-		ModelPart leftPants = root.getChild("left_pants");
+		ModelPart head = model.head;
+		ModelPart hat = model.hat;
+		ModelPart body = model.body;
+		ModelPart jacket = model.jacket;
+		ModelPart rightArm = model.rightArm;
+		ModelPart rightSleeve = model.rightSleeve;
+		ModelPart leftArm = model.leftArm;
+		ModelPart leftSleeve = model.leftSleeve;
+		ModelPart rightLeg = model.rightLeg;
+		ModelPart rightPants = model.rightPants;
+		ModelPart leftLeg = model.leftLeg;
+		ModelPart leftPants = model.leftPants;
+		hat.visible = outerLayers;
+		jacket.visible = outerLayers;
+		rightSleeve.visible = outerLayers;
+		leftSleeve.visible = outerLayers;
+		rightPants.visible = outerLayers;
+		leftPants.visible = outerLayers;
 
 		poseStack.pushPose();
 		poseStack.scale(1.12f, 1.12f, 1.12f);
 		resetPartPose(head, 0.04f, 0.0f, 0.0f);
 		resetPartPose(hat, 0.04f, 0.0f, 0.0f);
 		submitPart(collector, head, poseStack, renderType, light, overlay);
-		if (outerLayers) submitPart(collector, hat, poseStack, renderType, light, overlay);
 		poseStack.popPose();
 
 		poseStack.pushPose();
@@ -210,7 +213,6 @@ public final class TotemModelRenderer implements SpecialModelRenderer<TotemSkinR
 		resetPartPose(body, 0.0f, 0.0f, 0.0f);
 		resetPartPose(jacket, 0.0f, 0.0f, 0.0f);
 		submitPart(collector, body, poseStack, renderType, light, overlay);
-		if (outerLayers) submitPart(collector, jacket, poseStack, renderType, light, overlay);
 		poseStack.popPose();
 
 		poseStack.pushPose();
@@ -222,10 +224,6 @@ public final class TotemModelRenderer implements SpecialModelRenderer<TotemSkinR
 		resetPartPose(leftSleeve, -0.25f, 0.0f, -0.42f);
 		submitPart(collector, rightArm, poseStack, renderType, light, overlay);
 		submitPart(collector, leftArm, poseStack, renderType, light, overlay);
-		if (outerLayers) {
-			submitPart(collector, rightSleeve, poseStack, renderType, light, overlay);
-			submitPart(collector, leftSleeve, poseStack, renderType, light, overlay);
-		}
 		poseStack.popPose();
 
 		poseStack.pushPose();
@@ -239,10 +237,6 @@ public final class TotemModelRenderer implements SpecialModelRenderer<TotemSkinR
 		resetPartPose(leftPants, sitPitch, -splayYaw, 0.0f);
 		submitPart(collector, rightLeg, poseStack, renderType, light, overlay);
 		submitPart(collector, leftLeg, poseStack, renderType, light, overlay);
-		if (outerLayers) {
-			submitPart(collector, rightPants, poseStack, renderType, light, overlay);
-			submitPart(collector, leftPants, poseStack, renderType, light, overlay);
-		}
 		poseStack.popPose();
 		poseStack.popPose();
 	}
